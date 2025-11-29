@@ -1,0 +1,119 @@
+<script>
+    // =================================================================
+    // LANGKAH 1: KONFIGURASI FIREBASE (DATA KAMU SUDAH DITEMPEL DI SINI)
+    // =================================================================
+    const firebaseConfig = {
+        apiKey: "AIzaSyCj7oM2FFF2168D7msDzSJels3gA0jR_DU",
+        authDomain: "fivefreedom-db092.firebaseapp.com",
+        databaseURL: "https://fivefreedom-db092-default-rtdb.asia-southeast1.firebasedatabase.app",
+        projectId: "fivefreedom-db092",
+        storageBucket: "fivefreedom-db092.firebasestorage.app",
+        messagingSenderId: "719252240762",
+        appId: "1:719252240762:web:3f87b51ceb24c8c161fec3",
+        measurementId: "G-R03G4HEDSE"
+    };
+
+    // Inisialisasi Firebase
+    firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+    // Gunakan 'group_messages' sebagai node (folder) di database untuk semua pesan grup
+    const messagesRef = database.ref('group_messages'); 
+
+    // =================================================================
+    // LANGKAH 2: VARIABEL & HELPER
+    // =================================================================
+    const chatBody = document.getElementById('chatBody');
+    const messageInput = document.getElementById('messageInput');
+    const sendButton = document.querySelector('.chat-input button');
+    
+    // Untuk chat grup, kita butuh cara identifikasi pengirim. 
+    // Kita gunakan nama yang diinput user atau nama acak.
+    let currentUsername = localStorage.getItem('chatUsername') || `Anon-${Math.floor(Math.random() * 1000)}`;
+    
+    // Simpan nama pengguna di LocalStorage agar tidak hilang saat refresh
+    localStorage.setItem('chatUsername', currentUsername);
+    
+    // Asumsi: Kita hanya menggunakan jendela chat utama, jadi sidebar (recent chats) kita abaikan logikanya
+    
+    // Fungsi untuk menampilkan pesan ke UI
+    function displayMessage(user, text, timestamp) {
+        // Tentukan apakah pesan dikirim oleh pengguna ini (untuk styling 'sent')
+        const isSent = (user === currentUsername);
+        const timeStr = new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+        const messageHTML = `
+            <div class="message ${isSent ? 'sent' : 'received'}">
+                <div class="bubble">
+                    ${!isSent ? `<strong>${user}</strong><br>` : ''} ${text}
+                    <div class="timestamp">${timeStr}</div>
+                </div>
+            </div>
+        `;
+        chatBody.insertAdjacentHTML('beforeend', messageHTML);
+        chatBody.scrollTop = chatBody.scrollHeight; // Scroll ke bawah
+    }
+
+    // =================================================================
+    // LANGKAH 3: FUNGSI PENGIRIMAN DATA KE FIREBASE
+    // =================================================================
+    function sendMessage() {
+        const messageText = messageInput.value.trim();
+
+        if (messageText) {
+            // Kirim data ke Firebase (Real-Time)
+            messagesRef.push({
+                user: currentUsername, // Menggunakan nama yang disimpan di awal
+                text: messageText,
+                timestamp: Date.now()
+            })
+            .then(() => {
+                // Berhasil dikirim
+            })
+            .catch((error) => {
+                console.error("Gagal mengirim pesan:", error);
+                alert("Gagal mengirim pesan. Cek koneksi & aturan Firebase.");
+            });
+
+            // Bersihkan input
+            messageInput.value = ''; 
+        }
+    }
+
+    // =================================================================
+    // LANGKAH 4: EVENT LISTENERS & LISTENER FIREBASE
+    // =================================================================
+
+    // 1. Tombol Kirim
+    sendButton.addEventListener('click', sendMessage);
+
+    // 2. Tombol Enter di Keyboard
+    messageInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            sendMessage();
+        }
+    });
+
+    // 3. Listener Real-Time dari Firebase (Ini yang membuat chat Real-Time!)
+    messagesRef.on('child_added', (snapshot) => {
+        const messageData = snapshot.val();
+        
+        displayMessage(
+            messageData.user, 
+            messageData.text, 
+            messageData.timestamp
+        );
+    });
+
+    // Dummy function yang tidak diperlukan lagi karena hanya fokus pada chat utama
+    function openChat(name) {
+        // Fungsi ini bisa dihapus atau diabaikan, karena chat grup hanya ada satu jendela
+        console.log('Mengabaikan fungsi sidebar: ' + name);
+    }
+    
+    // Hapus pesan dummy dari HTML saat website dimuat agar tidak duplikat dengan Firebase
+    document.addEventListener('DOMContentLoaded', () => {
+        chatBody.innerHTML = '';
+        // Inisialisasi: Hapus pesan dummy di HTML dan mulai memuat dari Firebase
+    });
+
+</script>
